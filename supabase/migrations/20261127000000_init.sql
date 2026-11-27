@@ -126,6 +126,22 @@ create table public.stickers (
   primary key (user_id, sticker_id)
 );
 
+-- Table privileges ----------------------------------------------------------
+-- Granted explicitly rather than relying on project defaults. Signed-out
+-- visitors (anon) get nothing; row level security below narrows what
+-- signed-in users can reach.
+
+revoke all on public.profiles, public.caregiver_links, public.practice_attempts, public.stickers
+  from anon, authenticated;
+grant select on public.profiles to authenticated;
+grant select, delete on public.caregiver_links to authenticated;
+grant select, insert on public.practice_attempts to authenticated;
+grant select, insert on public.stickers to authenticated;
+
+revoke execute on function public.link_with_share_code(text) from public, anon;
+grant execute on function public.link_with_share_code(text) to authenticated;
+grant execute on function public.is_caregiver_of(uuid), public.is_learner_of(uuid) to authenticated;
+
 -- Row level security --------------------------------------------------------
 
 alter table public.profiles          enable row level security;
@@ -138,7 +154,6 @@ create policy "read own, followed learners, and my caregivers" on public.profile
 create policy "update own profile" on public.profiles
   for update using (id = auth.uid()) with check (id = auth.uid());
 -- Users may change their name, mode and goals, but not their role or share code.
-revoke update on public.profiles from authenticated, anon;
 grant update (display_name, mode, goals) on public.profiles to authenticated;
 
 create policy "see links I am part of" on public.caregiver_links
