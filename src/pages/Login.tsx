@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Bruno } from '../components/Bruno';
 import { backend } from '../lib/backend';
 import type { Role } from '../lib/types';
 
@@ -27,12 +28,14 @@ export function Login() {
 
   return (
     <main className="auth">
+      <div className="auth-inner">
+        <Bruno expression={mode === 'signup' ? 'surprise' : 'happiness'} size={130} />
+        <h1 className="auth-title">Face Play</h1>
+        <p className="bubble">
+          Hi, I'm Bruno! Let's practise faces together, at your own pace, and fill up your sticker
+          book.
+        </p>
       <div className="card auth-card">
-        <h1>
-          <span aria-hidden>🙂</span> Face Play
-        </h1>
-        <p className="muted">Practise facial expressions at your own pace and collect stickers.</p>
-
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={mode === 'signin'} onClick={() => setMode('signin')}>
             Sign in
@@ -95,6 +98,7 @@ export function Login() {
             {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
         </form>
+      </div>
       </div>
     </main>
   );

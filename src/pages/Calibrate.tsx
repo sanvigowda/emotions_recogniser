@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Bruno } from '../components/Bruno';
 import { CameraView } from '../components/CameraView';
 import { saveBaseline } from '../face/baseline';
 import { averageBlendshapes, type Blendshapes } from '../face/expressions';
@@ -52,8 +53,14 @@ export function Calibrate() {
   return (
     <section className="practice">
       <CameraView {...tracker} faceVisible={faceVisible} />
-      <div className="card stack">
-        <h1>Your resting face</h1>
+      <div className="card practice-panel">
+        <div className="target">
+          <Bruno expression={phase === 'done' ? 'happiness' : 'neutral'} size={96} ring="#efe3c6" />
+          <h1>Resting face</h1>
+        </div>
+        <p className="look-for">
+          <b>Look at Bruno: </b>brows level, relaxed eyelids, mouth in a flat line.
+        </p>
         {phase === 'idle' && (
           <>
             <ol className="steps">

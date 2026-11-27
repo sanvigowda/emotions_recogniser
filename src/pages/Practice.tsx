@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Bruno } from '../components/Bruno';
 import { CameraView } from '../components/CameraView';
+import { Icon } from '../components/Icon';
+import { StickerFace } from '../components/StickerFace';
 import { ScoreMeter } from '../components/ScoreMeter';
 import { MODE_BY_ID } from '../config/modes';
-import { newlyEarned, type StickerDef } from '../config/stickers';
+import {
+  newlyEarned,
+  outlineUpgrades,
+  tierFor,
+  type StickerDef,
+  type StickerTier,
+} from '../config/stickers';
 import { loadBaseline } from '../face/baseline';
 import { EXPRESSION_BY_ID, scoreExpression, type ExpressionId } from '../face/expressions';
 import { useFaceTracker } from '../face/useFaceTracker';
 import { backend } from '../lib/backend';
+import { progressFor } from '../lib/progress';
 import { useProfile } from '../lib/session';
 
 const SMOOTHING = 0.25; // exponential smoothing so the meter doesn't jitter
@@ -18,7 +28,8 @@ type Phase = 'intro' | 'live' | 'saving' | 'result';
 interface Result {
   success: boolean;
   peak: number;
-  stickers: StickerDef[];
+  stickers: { sticker: StickerDef; tier: StickerTier }[];
+  upgrades: { sticker: StickerDef; tier: StickerTier }[];
 }
 
 function minutesPractising(): number {
@@ -29,6 +40,8 @@ function minutesPractising(): number {
   }
   return (Date.now() - start) / 60000;
 }
+
+const freshLive = () => ({ active: false, smoothed: 0, parts: [] as number[], peak: 0, holdStart: 0, lastCueAt: 0 });
 
 export function Practice() {
   const { expression } = useParams<{ expression: ExpressionId }>();
@@ -43,10 +56,13 @@ export function Practice() {
   const [score, setScore] = useState(0);
   const [hold, setHold] = useState(0);
   const [cue, setCue] = useState<string | null>(null);
+  const [parts, setParts] = useState<number[]>([]);
+  const [weakest, setWeakest] = useState(-1);
+  const [best, setBest] = useState<number | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [needsRest, setNeedsRest] = useState(false);
 
-  const live = useRef({ active: false, smoothed: 0, peak: 0, holdStart: 0, lastCueAt: 0 });
+  const live = useRef(freshLive());
 
   useEffect(() => {
     live.current.active = phase === 'live';
@@ -55,6 +71,11 @@ export function Practice() {
   useEffect(() => {
     setNeedsRest(minutesPractising() >= mode.restAfterMin);
   }, [mode.restAfterMin, phase]);
+
+  // Personal best for this expression, refreshed after each attempt.
+  useEffect(() => {
+    if (def) backend.listAttempts(profile.id).then((a) => setBest(progressFor(a, def.id).best));
+  }, [profile.id, def, phase]);
 
   const tracker = useFaceTracker((shapes) => {
     setFaceVisible(!!shapes);
@@ -71,13 +92,19 @@ export function Practice() {
       oneSided: mode.oneSided,
     });
     s.smoothed += (r.score - s.smoothed) * SMOOTHING;
+    s.parts = r.parts.map((p, i) => {
+      const prev = s.parts[i] ?? 0;
+      return prev + (p.value - prev) * SMOOTHING;
+    });
     s.peak = Math.max(s.peak, s.smoothed);
     setScore(s.smoothed);
+    setParts(s.parts);
 
     const now = performance.now();
     if (now - s.lastCueAt > CUE_INTERVAL_MS) {
       s.lastCueAt = now;
       setCue(r.weakestCue);
+      setWeakest(r.weakest);
     }
 
     if (s.smoothed >= mode.threshold) {
@@ -97,9 +124,10 @@ export function Practice() {
     s.active = false;
     setPhase('saving');
 
-    let stickers: StickerDef[] = [];
+    let stickers: Result['stickers'] = [];
+    let upgrades: Result['upgrades'] = [];
     if (s.peak > 0.01) {
-      await backend.addAttempt({
+      const saved = await backend.addAttempt({
         userId: profile.id,
         expression: def.id,
         mode: mode.id,
@@ -110,20 +138,27 @@ export function Practice() {
         backend.listAttempts(profile.id),
         backend.listStickers(profile.id),
       ]);
-      stickers = newlyEarned(attempts, new Set(owned.map((o) => o.stickerId)));
+      const ownedIds = new Set(owned.map((o) => o.stickerId));
+      const earnedNow = newlyEarned(attempts, ownedIds);
       await backend.awardStickers(
         profile.id,
-        stickers.map((x) => x.id),
+        earnedNow.map((x) => x.id),
       );
+      stickers = earnedNow.map((sticker) => ({ sticker, tier: tierFor(sticker, attempts) }));
+      const before = attempts.filter((a) => a.id !== saved.id);
+      upgrades = outlineUpgrades(before, attempts, ownedIds);
     }
-    setResult({ success, peak: s.peak, stickers });
+    setResult({ success, peak: s.peak, stickers, upgrades });
     setPhase('result');
   }
 
   function again() {
-    live.current = { active: false, smoothed: 0, peak: 0, holdStart: 0, lastCueAt: 0 };
+    live.current = freshLive();
     setScore(0);
     setHold(0);
+    setParts([]);
+    setWeakest(-1);
+    setCue(null);
     setResult(null);
     setPhase(mode.explicitSteps ? 'intro' : 'live');
   }
@@ -133,15 +168,33 @@ export function Practice() {
 
   const goals = profile.goals;
   const nextGoal = goals[(goals.indexOf(def.id) + 1) % goals.length];
+  const holdSeconds = mode.holdMs / 1000;
 
   return (
     <section className="practice">
       <CameraView {...tracker} faceVisible={faceVisible} />
 
-      <div className="card stack">
-        <h1>
-          <span aria-hidden>{def.emoji}</span> {def.label}
-        </h1>
+      <div className="card practice-panel">
+        <div className="target">
+          <Bruno
+            expression={phase === 'result' && result?.success ? 'happiness' : def.id}
+            size={92}
+            ring="#efe3c6"
+          />
+          <div>
+            <h1>{def.label}</h1>
+            <p className="muted small">
+              {mode.name} mode · goal line {Math.round(mode.threshold * 100)}%
+            </p>
+          </div>
+        </div>
+
+        {phase !== 'result' && (
+          <p className="look-for">
+            <b>Look at Bruno: </b>
+            {def.lookFor}
+          </p>
+        )}
 
         {needsRest && phase !== 'result' && (
           <p className="notice">
@@ -152,36 +205,66 @@ export function Practice() {
 
         {phase === 'intro' && (
           <>
-            <p>Try these movements, one at a time:</p>
-            <ol className="steps">
-              {def.features.map((f) => (
-                <li key={f.name}>{f.cue}</li>
-              ))}
-            </ol>
-            <p className="muted">There's no time limit. Take as long as you need.</p>
-            <button className="primary" onClick={() => setPhase('live')}>
-              I'm ready
-            </button>
+            <div className="panel-section">
+              <h2 className="panel-label">Try these, one at a time</h2>
+              <ol className="steps">
+                {def.features.map((f) => (
+                  <li key={f.name}>{f.cue}</li>
+                ))}
+              </ol>
+            </div>
+            <div className="panel-foot">
+              <span className="muted small">No time limit. Take as long as you need.</span>
+              <button className="primary" onClick={() => setPhase('live')}>
+                I'm ready
+              </button>
+            </div>
           </>
         )}
 
         {(phase === 'live' || phase === 'saving') && (
           <>
-            <p>{def.intro}</p>
-            <ScoreMeter score={score} threshold={mode.threshold} hold={hold} />
-            <p className="cue" aria-live="polite">
-              {cue ? `Try: ${cue}` : faceVisible ? 'Looking good, keep going' : ''}
-            </p>
-            <button onClick={() => finish(false)} disabled={phase === 'saving'}>
-              I'm done with this one
-            </button>
+            <ScoreMeter score={score} threshold={mode.threshold} hold={hold} holdSeconds={holdSeconds} />
+
+            <div className="panel-section">
+              <h2 className="panel-label">Movements</h2>
+              <ul className="movements-list">
+                {def.features.map((f, i) => (
+                  <li key={f.name} className={i === weakest && faceVisible ? 'weak' : ''}>
+                    <span>{f.label}</span>
+                    <span className="mini-meter" aria-hidden>
+                      <span style={{ width: `${Math.round((parts[i] ?? 0) * 100)}%` }} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="cue" aria-live="polite">
+                {!faceVisible
+                  ? 'Waiting to see your face…'
+                  : cue
+                    ? `Try: ${cue}`
+                    : 'Every movement is showing. Keep holding!'}
+              </p>
+            </div>
+
+            <div className="panel-foot">
+              <span className="muted small">
+                {best !== null ? `Your best: ${best}%` : 'Your first try!'}
+              </span>
+              <button onClick={() => finish(false)} disabled={phase === 'saving'}>
+                I'm done with this one
+              </button>
+            </div>
           </>
         )}
 
         {phase === 'result' && result && (
           <>
             {result.success ? (
-              <p className="big">Nice work! We saw your {def.label.toLowerCase()} face clearly.</p>
+              <p className="big with-icons">
+                <Icon name="sparkle" size={30} />
+                Nice work! We saw your {def.label.toLowerCase()} face clearly.
+              </p>
             ) : (
               <p className="big">Thanks for practising. Every try helps.</p>
             )}
@@ -192,16 +275,30 @@ export function Practice() {
               <div className="new-stickers">
                 <p>New sticker{result.stickers.length > 1 ? 's' : ''} for your book:</p>
                 <div className="row">
-                  {result.stickers.map((s) => (
-                    <div key={s.id} className="sticker earned">
-                      <span aria-hidden>{s.emoji}</span>
-                      <small>{s.name}</small>
+                  {result.stickers.map(({ sticker, tier }) => (
+                    <div key={sticker.id} className="sticker earned">
+                      <StickerFace sticker={sticker} tier={tier.level} />
+                      <strong>{sticker.name}</strong>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            <div className="row">
+            {result.upgrades.length > 0 && (
+              <div className="new-stickers upgrades">
+                <p>Your effort is showing! New outline{result.upgrades.length > 1 ? 's' : ''}:</p>
+                <div className="row">
+                  {result.upgrades.map(({ sticker, tier }) => (
+                    <div key={sticker.id} className="sticker earned">
+                      <StickerFace sticker={sticker} tier={tier.level} />
+                      <strong>{sticker.name}</strong>
+                      <span className="tier-name">{tier.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="panel-foot">
               <button onClick={again}>Try again</button>
               {nextGoal !== def.id && (
                 <button className="primary" onClick={() => navigate(`/practice/${nextGoal}`)}>

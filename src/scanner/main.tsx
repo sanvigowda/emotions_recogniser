@@ -2,6 +2,7 @@
 // Open /scanner.html while `npm run dev` is running.
 import { StrictMode, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Bruno } from '../components/Bruno';
 import { CameraView } from '../components/CameraView';
 import {
   averageBlendshapes,
@@ -13,6 +14,7 @@ import {
 import { useFaceTracker } from '../face/useFaceTracker';
 import '../styles.css';
 import './scanner.css';
+import { Tuning, type Recorder } from './Tuning';
 
 const SMOOTHING = 0.25;
 
@@ -25,11 +27,13 @@ function Scanner() {
   const [oneSided, setOneSided] = useState(false);
   const smoothed = useRef<Record<string, number>>({});
   const captureFrames = useRef<Blendshapes[] | null>(null);
+  const recorder = useRef<Recorder>({ frames: null });
 
   const tracker = useFaceTracker((s, landmarks) => {
     setFaceVisible(!!s);
     drawPoints(canvasRef.current, landmarks);
     if (!s) return;
+    recorder.current.frames?.push(s);
     if (captureFrames.current) {
       captureFrames.current.push(s);
       if (captureFrames.current.length >= 45) {
@@ -94,8 +98,8 @@ function Scanner() {
           <h2>Expressions</h2>
           {scores.map(({ def, value }) => (
             <div key={def.id} className="bar-row">
-              <span>
-                {def.emoji} {def.label}
+              <span className="with-icons">
+                <Bruno expression={def.id} size={30} decorative /> {def.label}
               </span>
               <div className="meter-track">
                 <div className="meter-fill" style={{ width: `${value * 100}%` }} />
@@ -119,6 +123,10 @@ function Scanner() {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="tuning">
+        <Tuning recorder={recorder} baseline={baseline} oneSided={oneSided} faceVisible={faceVisible} />
       </div>
     </main>
   );

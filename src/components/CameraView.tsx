@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import type { TrackerStatus } from '../face/useFaceTracker';
+import { Icon } from './Icon';
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -26,7 +27,9 @@ export function CameraView({ videoRef, status, error, faceVisible }: Props) {
           {error && status !== 'ready' && <small>{error}</small>}
         </div>
       )}
-      <p className="camera-privacy">🔒 Your video stays on this computer</p>
+      <p className="camera-privacy">
+        <Icon name="lock" size={18} /> Your video stays on this computer
+      </p>
     </div>
   );
 }

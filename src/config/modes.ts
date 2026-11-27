@@ -1,3 +1,4 @@
+import type { IconName } from '../components/Icon';
 import type { ExpressionId } from '../face/expressions';
 
 export type ModeId = 'explore' | 'steady' | 'gentle' | 'rebuild';
@@ -5,7 +6,7 @@ export type ModeId = 'explore' | 'steady' | 'gentle' | 'rebuild';
 export interface ModeDef {
   id: ModeId;
   name: string;
-  emoji: string;
+  icon: IconName;
   /** Who this mode was designed around. Users choose freely; nothing is assigned. */
   forWhom: string;
   description: string;
@@ -29,7 +30,7 @@ export const MODES: ModeDef[] = [
   {
     id: 'explore',
     name: 'Explore',
-    emoji: '🧭',
+    icon: 'compass',
     forWhom: 'Anyone curious to practise',
     description: 'A balanced pace with all expressions available.',
     threshold: 0.55,
@@ -43,7 +44,7 @@ export const MODES: ModeDef[] = [
   {
     id: 'steady',
     name: 'Steady',
-    emoji: '🧩',
+    icon: 'steps',
     forWhom: 'Designed with autistic learners in mind',
     description: 'Predictable steps, clear written cues for each movement, no time pressure.',
     threshold: 0.5,
@@ -57,7 +58,7 @@ export const MODES: ModeDef[] = [
   {
     id: 'gentle',
     name: 'Gentle',
-    emoji: '🌱',
+    icon: 'sprout',
     forWhom: "Designed with Parkinson's and facial palsy in mind",
     description: 'Smaller movements count, either side of the face can lead, and short sessions.',
     threshold: 0.4,
@@ -71,7 +72,7 @@ export const MODES: ModeDef[] = [
   {
     id: 'rebuild',
     name: 'Rebuild',
-    emoji: '🧱',
+    icon: 'bricks',
     forWhom: 'Designed with brain-injury recovery in mind',
     description: 'Short, repeatable sessions that build up one expression at a time.',
     threshold: 0.45,

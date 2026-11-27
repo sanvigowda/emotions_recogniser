@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Bruno } from '../components/Bruno';
+import { Icon } from '../components/Icon';
 import { MODES, MODE_BY_ID, type ModeId } from '../config/modes';
 import { EXPRESSIONS, type ExpressionId } from '../face/expressions';
 import { backend } from '../lib/backend';
@@ -49,9 +51,7 @@ export function Onboarding() {
               className={`card choice ${mode === m.id ? 'selected' : ''}`}
               onClick={() => chooseMode(m.id)}
             >
-              <span className="choice-emoji" aria-hidden>
-                {m.emoji}
-              </span>
+              <Icon name={m.icon} size={64} />
               <strong>{m.name}</strong>
               <span>{m.description}</span>
               <small className="muted">{m.forWhom}</small>
@@ -73,9 +73,7 @@ export function Onboarding() {
         {EXPRESSIONS.map((e) => (
           <label key={e.id} className={`card choice ${goals.includes(e.id) ? 'selected' : ''}`}>
             <input type="checkbox" checked={goals.includes(e.id)} onChange={() => toggleGoal(e.id)} />
-            <span className="choice-emoji" aria-hidden>
-              {e.emoji}
-            </span>
+            <Bruno expression={e.id} size={72} decorative />
             <strong>{e.label}</strong>
             <span>{e.intro}</span>
             {e.focus && <small className="tag">Focus</small>}

@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { backend } from '../lib/backend';
+import { Bruno } from './Bruno';
+import { Icon } from './Icon';
 import { useProfile } from '../lib/session';
 
 export function Layout() {
@@ -10,14 +12,23 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <NavLink to="/" className="brand">
-          <span aria-hidden>🙂</span> Face Play
+          <Bruno expression="happiness" size={44} decorative /> Face Play
         </NavLink>
         <nav aria-label="Main">
           <NavLink to="/" end>
+            <Icon name={isLearner ? 'mirror' : 'people'} size={22} />
             {isLearner ? 'Practise' : 'Learners'}
           </NavLink>
-          {isLearner && <NavLink to="/stickers">Sticker book</NavLink>}
-          <NavLink to="/settings">Settings</NavLink>
+          {isLearner && (
+            <NavLink to="/stickers">
+              <Icon name="book" size={22} />
+              Sticker book
+            </NavLink>
+          )}
+          <NavLink to="/settings">
+            <Icon name="gear" size={22} />
+            Settings
+          </NavLink>
         </nav>
       </header>
       {backend.kind === 'local' && (

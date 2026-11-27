@@ -36,3 +36,25 @@ label.inline {
   gap: 0.4rem;
   font-weight: 500;
 }
+.tuning {
+  margin-top: 1.5rem;
+}
+button.done {
+  border-color: var(--good);
+}
+.matrix td:not(:first-child),
+.matrix th:not(:first-child) {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.matrix td:not(:first-child) {
+  background: color-mix(in srgb, var(--accent) calc(var(--v) * 45%), transparent);
+}
+.matrix td.target {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  font-weight: 700;
+}
+.matrix td.clash {
+  background: color-mix(in srgb, var(--error) 35%, transparent);
+}

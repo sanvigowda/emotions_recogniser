@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Bruno } from '../components/Bruno';
+import { StickerFace } from '../components/StickerFace';
 import { MODE_BY_ID } from '../config/modes';
-import { STICKER_BY_ID } from '../config/stickers';
+import { STICKER_BY_ID, tierFor } from '../config/stickers';
 import { EXPRESSION_BY_ID, EXPRESSIONS } from '../face/expressions';
 import { backend } from '../lib/backend';
 import { formatDate, progressFor } from '../lib/progress';
@@ -87,8 +89,8 @@ export function CaregiverHome() {
                   const e = EXPRESSION_BY_ID[id];
                   return (
                     <tr key={id}>
-                      <td>
-                        {e.emoji} {e.label}
+                      <td className="with-icons">
+                        <Bruno expression={id} size={30} decorative /> {e.label}
                       </td>
                       <td>{p.attempts}</td>
                       <td>{p.first ?? '–'}{p.first !== null && '%'}</td>
@@ -98,16 +100,23 @@ export function CaregiverHome() {
                 })}
               </tbody>
             </table>
-            <p>
-              Stickers:{' '}
-              {stickers.length
-                ? stickers.map((s) => (
-                    <span key={s.stickerId} title={STICKER_BY_ID[s.stickerId]?.name}>
-                      {STICKER_BY_ID[s.stickerId]?.emoji}
+            {stickers.length ? (
+              <div className="sticker-row" aria-label="Stickers earned">
+                {stickers
+                  .filter((s) => STICKER_BY_ID[s.stickerId])
+                  .map((s) => (
+                    <span key={s.stickerId} title={STICKER_BY_ID[s.stickerId].name}>
+                      <StickerFace
+                        sticker={STICKER_BY_ID[s.stickerId]}
+                        tier={tierFor(STICKER_BY_ID[s.stickerId], attempts).level}
+                        size={34}
+                      />
                     </span>
-                  ))
-                : 'none yet'}
-            </p>
+                  ))}
+              </div>
+            ) : (
+              <p className="muted">No stickers yet</p>
+            )}
           </article>
         );
       })}

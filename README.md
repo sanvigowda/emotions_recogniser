@@ -79,6 +79,29 @@ Modes are offered, never assigned.
 enters it to see that learner's scores and stickers (never video). The learner
 can stop sharing at any time. Row-level security in Postgres enforces this.
 
+## Tuning expression scoring on KDEF
+
+The weights in `src/face/expressions.ts` start hand-set. They can be fitted
+from the [KDEF](https://kdef.se) photo set (70 adults, each photographed
+neutral and with six expressions). KDEF is free for non-commercial research,
+but you must accept its terms and download it yourself.
+
+1. Unzip KDEF so its folders (`AF01`, `AM01`, `BF01`, …) are in `datasets/KDEF/`.
+   The `datasets/` folder is never committed.
+2. `npm run tuning:extract` runs the app's own face scanner over the
+   straight-on photos in headless Chrome and saves the movement numbers.
+3. `npm run tuning:fit` compares every expression photo with the same
+   person's neutral photo (like the app does with a learner's resting face),
+   fits weights, tests them on people left out of the fit, and writes
+   `scripts/tuning/out/report.md` comparing them with the current scoring.
+4. If the report looks better, `npm run tuning:fit -- --apply` writes
+   `src/face/tuned-weights.json`, which the app then uses.
+
+Recordings from the tuning panel on `/scanner.html` can be added with
+`--samples faceplay-samples.json`. KDEF faces are posed by actors, so they
+are stronger than most learners' expressions: check the "lower quarter"
+column in the report before changing the mode thresholds.
+
 ## Not built yet
 
 - "Recognise" lessons (reading other people's expressions): later phase.
