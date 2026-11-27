@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.local
+public/mediapipe
+*.log
+.DS_Store
+*.tsbuildinfo

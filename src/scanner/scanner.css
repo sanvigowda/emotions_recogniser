@@ -1,0 +1,38 @@
+.scanner-head {
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.scanner-camera {
+  position: relative;
+}
+.scanner-camera canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bar-row {
+  display: grid;
+  grid-template-columns: 8rem 1fr 11rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bar-row.small {
+  grid-template-columns: 9.5rem 1fr 3rem;
+  font-size: 0.85rem;
+}
+.meter-track.thin {
+  height: 8px;
+}
+.movements {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+label.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 500;
+}
