@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import {
+  CALIBRATION_POINT,
   EXPRESSIONS,
   featureValue,
   scoreExpression,
@@ -28,7 +29,7 @@ const { values: args } = parseArgs({
     data: { type: 'string', default: 'scripts/tuning/out/kdef-blendshapes.json' },
     samples: { type: 'string', multiple: true, default: [] },
     apply: { type: 'boolean', default: false },
-    threshold: { type: 'string', default: '0.55' },
+    threshold: { type: 'string', default: '0.55' }, // keep equal to CALIBRATION_POINT
   },
 });
 const THRESHOLD = Number(args.threshold);
@@ -134,8 +135,24 @@ function separation(a: number[], b: number[]) {
 interface Tuned {
   features: { name: string; full: number; weight: number }[];
   penalties: { name: string; full: number; weight: number }[];
+  rawLine: number;
 }
 
+// Movements each expression may be built from, following FACS action units
+// and Bruno's character sheet. Without this the fit picks movements that only
+// correlate in posed photos (e.g. "lips pressed" for happy, from toothy
+// smiles), which would turn into nonsense tips for learners. Penalties may
+// still use any movement.
+const CANDIDATES: Record<ExpressionId, string[]> = {
+  happiness: ['mouthSmile', 'cheekSquint', 'eyeSquint', 'jawOpen', 'mouthLowerDown', 'mouthUpperUp'],
+  surprise: ['browInnerUp', 'browOuterUp', 'eyeWide', 'jawOpen', 'mouthFunnel', 'mouthLowerDown'],
+  sadness: ['browInnerUp', 'mouthFrown', 'mouthShrugLower', 'eyeBlink', 'browDown', 'mouthPress'],
+  anger: ['browDown', 'eyeSquint', 'eyeWide', 'mouthPress', 'noseSneer', 'mouthUpperUp'],
+  fear: ['browInnerUp', 'browOuterUp', 'eyeWide', 'mouthStretch', 'jawOpen', 'mouthLowerDown', 'browDown'],
+};
+
+/** Share of other faces allowed to reach the goal line when setting each gain. */
+const FALSE_ALARM_TARGET = 0.05;
 const MAX_FEATURES = 5;
 const MAX_PENALTIES = 2;
 
@@ -148,7 +165,7 @@ function fitExpression(target: ExpressionId, train: Sample[]): Tuned {
     Math.min(1, Math.max(0.05, quantile(group.map((s) => delta(s, name)), 0.5)));
   const norm = (s: Sample, name: string, full: number) => clamp01(delta(s, name) / full);
 
-  const ranked = MOVEMENT_NAMES.map((name) => {
+  const ranked = CANDIDATES[target].map((name) => {
     const full = fullFor(mine, name);
     const d = separation(
       mine.map((s) => norm(s, name, full)),
@@ -163,7 +180,7 @@ function fitExpression(target: ExpressionId, train: Sample[]): Tuned {
 
   // Penalties: movements that mark the look-alike expression most often
   // mistaken for this one (e.g. jaw wide open for surprised vs scared).
-  const draft: ExpressionDef = { ...defFrom(target, { features, penalties: [] }) };
+  const draft: ExpressionDef = { ...defFrom(target, { features, penalties: [], rawLine: CALIBRATION_POINT }) };
   const rivalScores = APP_IDS.filter((id) => id !== target).map((id) => ({
     id,
     score: mean(train.filter((s) => s.label === id).map((s) => scoreExpression(draft, s.shapes, s.baseline, OPTS).score)),
@@ -187,7 +204,14 @@ function fitExpression(target: ExpressionId, train: Sample[]): Tuned {
     .slice(0, MAX_PENALTIES)
     .map((p) => ({ name: p.name, full: round(p.full), weight: round(p.d * 0.5, 2) }));
 
-  return { features, penalties };
+  // Goal line: the raw score that only FALSE_ALARM_TARGET of other faces
+  // reach is shown as CALIBRATION_POINT. Bounded so a faint expression is
+  // never made trivially easy, nor a strong one impossible.
+  const raw = defFrom(target, { features, penalties, rawLine: CALIBRATION_POINT });
+  const otherScores = others.map((s) => scoreExpression(raw, s.shapes, s.baseline, OPTS).score);
+  const rawLine = round(Math.min(0.9, Math.max(0.2, quantile(otherScores, 1 - FALSE_ALARM_TARGET))), 3);
+
+  return { features, penalties, rawLine };
 }
 
 const OPTS = { sensitivity: 1, oneSided: false };
@@ -203,7 +227,7 @@ function defFrom(id: ExpressionId, t: Tuned): ExpressionDef {
     label: MOVEMENTS[m.name].label,
     relax: MOVEMENTS[m.name].relax,
   });
-  return { ...base, features: t.features.map(toFeature), penalties: t.penalties.map(toFeature) };
+  return { ...base, features: t.features.map(toFeature), penalties: t.penalties.map(toFeature), rawLine: t.rawLine };
 }
 
 function fitAll(train: Sample[]): ExpressionDef[] {
@@ -312,6 +336,7 @@ const tunedFile = {
       {
         features: d.features.map(({ name, full, weight }) => ({ name, full, weight })),
         penalties: d.penalties.map(({ name, full, weight }) => ({ name, full, weight })),
+        rawLine: d.rawLine,
       },
     ]),
   ),
@@ -320,7 +345,7 @@ const tunedFile = {
 const weightsText = final
   .map(
     (d) =>
-      `- **${d.id}**: ${d.features.map((f) => `${f.label} (×${f.weight}, full at ${f.full})`).join(', ')}` +
+      `- **${d.id}** (goal line at raw ${d.rawLine}): ${d.features.map((f) => `${f.label} (×${f.weight}, full at ${f.full})`).join(', ')}` +
       (d.penalties.length ? `. Counts against: ${d.penalties.map((p) => `${p.label} (×${p.weight})`).join(', ')}` : ''),
   )
   .join('\n');

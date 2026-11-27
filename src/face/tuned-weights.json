@@ -1,5 +1,161 @@
 {
-  "source": null,
-  "generatedAt": null,
-  "expressions": {}
+  "source": "KDEF (70 people)",
+  "generatedAt": "2026-11-27T20:35:45.826Z",
+  "expressions": {
+    "happiness": {
+      "features": [
+        {
+          "name": "mouthSmile",
+          "full": 0.922,
+          "weight": 6.17
+        },
+        {
+          "name": "mouthUpperUp",
+          "full": 0.658,
+          "weight": 2.44
+        },
+        {
+          "name": "mouthLowerDown",
+          "full": 0.097,
+          "weight": 1.69
+        },
+        {
+          "name": "eyeSquint",
+          "full": 0.205,
+          "weight": 0.72
+        }
+      ],
+      "penalties": [
+        {
+          "name": "eyeWide",
+          "full": 0.05,
+          "weight": 0.86
+        },
+        {
+          "name": "browInnerUp",
+          "full": 0.05,
+          "weight": 0.51
+        }
+      ],
+      "rawLine": 0.507
+    },
+    "surprise": {
+      "features": [
+        {
+          "name": "browOuterUp",
+          "full": 0.309,
+          "weight": 2.65
+        },
+        {
+          "name": "eyeWide",
+          "full": 0.118,
+          "weight": 2.38
+        },
+        {
+          "name": "jawOpen",
+          "full": 0.379,
+          "weight": 2.3
+        },
+        {
+          "name": "browInnerUp",
+          "full": 0.231,
+          "weight": 1.56
+        },
+        {
+          "name": "mouthFunnel",
+          "full": 0.05,
+          "weight": 1.03
+        }
+      ],
+      "penalties": [
+        {
+          "name": "browDown",
+          "full": 0.05,
+          "weight": 0.54
+        }
+      ],
+      "rawLine": 0.432
+    },
+    "sadness": {
+      "features": [
+        {
+          "name": "mouthFrown",
+          "full": 0.05,
+          "weight": 1.16
+        },
+        {
+          "name": "mouthShrugLower",
+          "full": 0.05,
+          "weight": 0.84
+        }
+      ],
+      "penalties": [
+        {
+          "name": "browDown",
+          "full": 0.39,
+          "weight": 0.72
+        },
+        {
+          "name": "jawOpen",
+          "full": 0.05,
+          "weight": 0.65
+        }
+      ],
+      "rawLine": 0.341
+    },
+    "anger": {
+      "features": [
+        {
+          "name": "browDown",
+          "full": 0.39,
+          "weight": 1.44
+        },
+        {
+          "name": "eyeSquint",
+          "full": 0.269,
+          "weight": 0.91
+        }
+      ],
+      "penalties": [
+        {
+          "name": "mouthSmile",
+          "full": 0.922,
+          "weight": 4.14
+        },
+        {
+          "name": "mouthUpperUp",
+          "full": 0.658,
+          "weight": 1.54
+        }
+      ],
+      "rawLine": 0.821
+    },
+    "fear": {
+      "features": [
+        {
+          "name": "eyeWide",
+          "full": 0.05,
+          "weight": 0.99
+        },
+        {
+          "name": "jawOpen",
+          "full": 0.114,
+          "weight": 0.62
+        },
+        {
+          "name": "browInnerUp",
+          "full": 0.05,
+          "weight": 0.54
+        }
+      ],
+      "penalties": [
+        {
+          "name": "browOuterUp",
+          "full": 0.309,
+          "weight": 0.84
+        }
+      ],
+      "rawLine": 0.666
+    }
+  }
 }

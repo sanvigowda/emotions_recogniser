@@ -42,9 +42,26 @@ export interface ExpressionDef {
   features: Feature[];
   /** Movements that count against this expression, e.g. jaw open for scared vs surprised. */
   penalties: Feature[];
+  /**
+   * The raw score that is shown as CALIBRATION_POINT, so every expression's
+   * goal line means the same thing ("only ~1 in 20 other faces get here").
+   * Set by tuning; faint-on-camera expressions like sad get a lower line.
+   * Scores still run the full 0..100%.
+   */
+  rawLine: number;
 }
 
-type HandDef = Omit<ExpressionDef, 'penalties'>;
+/** The shown score each expression's `rawLine` maps to: Explore mode's goal line. */
+export const CALIBRATION_POINT = 0.55;
+
+/** Stretch raw scores so `rawLine` lands on CALIBRATION_POINT, keeping 0 at 0 and 1 at 1. */
+function calibrate(raw: number, rawLine: number): number {
+  const c = CALIBRATION_POINT;
+  if (rawLine === c) return raw;
+  return raw <= rawLine ? (raw * c) / rawLine : c + ((raw - rawLine) * (1 - c)) / (1 - rawLine);
+}
+
+type HandDef = Omit<ExpressionDef, 'penalties' | 'rawLine'>;
 
 const HAND_TUNED: HandDef[] = [
   {
@@ -122,7 +139,7 @@ interface TunedMovement {
 interface TunedFile {
   source: string | null;
   generatedAt: string | null;
-  expressions: Partial<Record<ExpressionId, { features: TunedMovement[]; penalties: TunedMovement[] }>>;
+  expressions: Partial<Record<ExpressionId, { features: TunedMovement[]; penalties: TunedMovement[]; rawLine?: number }>>;
 }
 
 const TUNING = tuned as TunedFile;
@@ -139,8 +156,8 @@ function fromTuned(m: TunedMovement): Feature {
 export const EXPRESSIONS: ExpressionDef[] = HAND_TUNED.map((def) => {
   const t = TUNING.expressions[def.id];
   return t
-    ? { ...def, features: t.features.map(fromTuned), penalties: t.penalties.map(fromTuned) }
-    : { ...def, penalties: [] };
+    ? { ...def, features: t.features.map(fromTuned), penalties: t.penalties.map(fromTuned), rawLine: t.rawLine ?? CALIBRATION_POINT }
+    : { ...def, penalties: [], rawLine: CALIBRATION_POINT };
 });
 
 export const EXPRESSION_BY_ID = Object.fromEntries(EXPRESSIONS.map((e) => [e.id, e])) as Record<
@@ -206,7 +223,7 @@ export function scoreExpression(
   }
 
   return {
-    score: weights ? Math.max(0, total) / weights : 0,
+    score: weights ? calibrate(Math.max(0, total) / weights, def.rawLine) : 0,
     weakestCue: strongestPenalty?.cue ?? weakest?.cue ?? null,
     parts,
     weakest: strongestPenalty ? -1 : (weakest?.index ?? -1),
